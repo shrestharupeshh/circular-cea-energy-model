@@ -36,6 +36,7 @@ if "config" not in st.session_state:
     st.session_state.result = None
     st.session_state.result_key = None
     st.session_state.compare = {}
+    st.session_state.run_error = None
 cfg = st.session_state.config
 
 
@@ -52,15 +53,19 @@ def config_key(config: dict) -> str:
     return json.dumps(config, sort_keys=True)
 
 
-def run_current() -> None:
+def run_and_show() -> None:
+    """Button callback: run the current scenario, then jump to the results page."""
+    config = st.session_state.config
+    st.session_state.run_error = None
     try:
-        validate_config(cfg)
-        with st.spinner("Running simulation..."):
-            st.session_state.result = run_simulation(cfg)
-        st.session_state.result_key = config_key(cfg)
+        validate_config(config)
+        st.session_state.result = run_simulation(config)
+        st.session_state.result_key = config_key(config)
+        st.session_state.page = PAGES[5]
+        st.session_state.just_ran = True
     except (ValueError, OSError) as error:
         st.session_state.result = None
-        st.error(str(error))
+        st.session_state.run_error = str(error)
 
 
 def current_result():
@@ -81,10 +86,11 @@ def current_result():
 with st.sidebar:
     st.title("Vertical Farming Energy Simulator")
     st.caption("Conceptual physics-based model of an indoor lettuce farm. Not calibrated against a real farm.")
-    page = st.radio("Page", PAGES, label_visibility="collapsed")
+    page = st.radio("Page", PAGES, label_visibility="collapsed", key="page")
     cfg["scenario_name"] = st.text_input("Scenario name", cfg["scenario_name"])
-    if st.button("Run simulation", type="primary", width="stretch"):
-        run_current()
+    st.button("Run simulation", type="primary", width="stretch", on_click=run_and_show)
+    if st.session_state.result is not None:
+        st.caption("Results available: see 'Simulation results' and 'Farm view (3D)'.")
     with st.expander("Load / save scenario"):
         examples = sc.example_scenarios()
         pick = st.selectbox("Example scenario", list(examples))
@@ -114,6 +120,12 @@ with st.sidebar:
         if st.button("Reset to baseline", width="stretch"):
             st.session_state.config = default_config()
             st.rerun()
+
+if st.session_state.get("run_error"):
+    st.error(st.session_state.run_error)
+if st.session_state.pop("just_ran", False):
+    st.success("Simulation finished. Charts and energy results are below. For the rotatable 3D view of the farm, "
+               "choose **Farm view (3D)** in the sidebar.")
 
 geo = derive_geometry(cfg)
 lit = lighting_model.derive_lighting(cfg["lighting"], geo["growing_area_m2"])
