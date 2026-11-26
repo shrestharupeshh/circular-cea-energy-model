@@ -25,6 +25,13 @@ if errorlevel 1 (
   python -m pip install -r requirements.txt
 )
 
+rem Streamlit asks for an email on first run and waits forever. Pre-answer it with a blank one.
+if not exist "%USERPROFILE%\.streamlit\credentials.toml" (
+  if not exist "%USERPROFILE%\.streamlit" mkdir "%USERPROFILE%\.streamlit"
+  > "%USERPROFILE%\.streamlit\credentials.toml" echo [general]
+  >> "%USERPROFILE%\.streamlit\credentials.toml" echo email = ""
+)
+
 echo.
 echo Starting the simulator. It opens in your browser at http://localhost:8501
 echo Keep this window open while you use it. Close it to stop the simulator.
